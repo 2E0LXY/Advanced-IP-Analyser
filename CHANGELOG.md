@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Wi-Fi capture analysis flags deauthentication/disassociation floods and reports 802.11w protected-management-frame status per access point, with advice to require PMF.
+- Network monitor flags credential-guessing patterns: repeated new connections from one source to an SSH, RDP, SMB, FTP, Telnet, VNC or database port.
+- New read-only `usb-audit` command (Linux) flags keyboard-plus-storage, keyboard-plus-network and gadget-vendor USB devices, the layout used by keystroke-injection tools.
+
 ## 3.0.5 - 2026-11-20
 
 - Replaced the Local AI token and pairing tab with a plain Assistant chat that uses the AI provider saved in Settings.
