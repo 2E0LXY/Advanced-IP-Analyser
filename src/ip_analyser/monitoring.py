@@ -335,10 +335,11 @@ def _dns_answers(payload: bytes) -> tuple[str, list[str]]:
     return name.casefold(), addresses
 
 
-def _domain_traffic(flows: Iterable[Flow], names: dict[str, Counter]) -> list[DomainTraffic]:
-    """Group flows by the DNS or TLS name of their public endpoint."""
+def _domain_traffic(flows: dict[tuple, Flow], flow_names: dict[tuple, str],
+                    names: dict[str, Counter]) -> list[DomainTraffic]:
+    """Group flows by their own TLS name, falling back to the DNS name of the address."""
     totals: dict[str, DomainTraffic] = {}
-    for flow in flows:
+    for key, flow in flows.items():
         try:
             first = ipaddress.ip_address(flow.endpoint_a)
             second = ipaddress.ip_address(flow.endpoint_b)
@@ -351,7 +352,8 @@ def _domain_traffic(flows: Iterable[Flow], names: dict[str, Counter]) -> list[Do
         else:
             continue
         candidates = names.get(remote)
-        domain = candidates.most_common(1)[0][0] if candidates else UNRESOLVED_DOMAIN
+        domain = flow_names.get(key) or (
+            candidates.most_common(1)[0][0] if candidates else UNRESOLVED_DOMAIN)
         entry = totals.setdefault(domain, DomainTraffic(domain))
         entry.bytes += flow.bytes
         entry.packets += flow.packets
@@ -444,6 +446,7 @@ class MonitorAnalyzer:
         devices: dict[str, DeviceActivity] = {}
         dns_events: list[DnsEvent] = []
         remote_names: dict[str, Counter] = defaultdict(Counter)
+        flow_names: dict[tuple, str] = {}
         dhcp_servers: set[str] = set()
         protocols: Counter = Counter()
         services: Counter = Counter()
@@ -539,8 +542,8 @@ class MonitorAnalyzer:
                         for address in answers:
                             remote_names[address][question] += 1
             hint = _application_hint(record, payload)
-            if hint.startswith("TLS server name ") and len(remote_names) < 20_000:
-                remote_names[record.destination][hint[16:].casefold()] += 4
+            if hint.startswith("TLS server name ") and len(flow_names) < 50_000:
+                flow_names[key] = hint[16:].casefold()
             if record.protocol == "UDP" and record.source_port == 67 and record.destination_port == 68:
                 try:
                     if not ipaddress.ip_address(record.source).is_unspecified:
@@ -587,7 +590,7 @@ class MonitorAnalyzer:
                         sorted(flows.values(), key=lambda item: item.bytes, reverse=True),
                         sorted(devices.values(), key=lambda item: item.bytes_sent + item.bytes_received,
                                reverse=True), dns_events, findings, dict(protocols), dict(services),
-                        _domain_traffic(flows.values(), remote_names))
+                        _domain_traffic(flows, flow_names, remote_names))
 
     def _findings(self, flows: list[Flow], devices: list[DeviceActivity],
                   dns: list[DnsEvent], arp_owners: dict[str, set[str]],
@@ -843,12 +846,21 @@ class MonitorStore:
         return sorted(totals.values(), key=lambda item: item.bytes, reverse=True)[:max(1, min(limit, 200))]
 
     def top_devices(self, window_seconds: int, limit: int = 20) -> list[tuple[str, int, int]]:
+        """Local devices only: public servers seen as peers are not ranked."""
         rows = self.connection.execute(
             "SELECT d.address, SUM(d.sent), SUM(d.received) FROM devices d "
             "JOIN sessions s ON s.id=d.session_id WHERE s.ended >= ? "
-            "GROUP BY d.address ORDER BY SUM(d.sent)+SUM(d.received) DESC LIMIT ?",
-            (self._window_cutoff(window_seconds), max(1, min(limit, 200)))).fetchall()
-        return [(address, int(sent), int(received)) for address, sent, received in rows]
+            "GROUP BY d.address ORDER BY SUM(d.sent)+SUM(d.received) DESC",
+            (self._window_cutoff(window_seconds),)).fetchall()
+        local: list[tuple[str, int, int]] = []
+        for address, sent, received in rows:
+            try:
+                if ipaddress.ip_address(address).is_global:
+                    continue
+            except ValueError:
+                continue
+            local.append((address, int(sent), int(received)))
+        return local[:max(1, min(limit, 200))]
 
     def top_remote_ips(self, window_seconds: int, limit: int = 20) -> list[tuple[str, int, list[str]]]:
         """Public endpoints by bytes with the domains seen for each address."""
