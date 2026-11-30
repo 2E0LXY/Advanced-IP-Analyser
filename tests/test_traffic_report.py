@@ -51,6 +51,27 @@ class TrafficReportTests(unittest.TestCase):
         analysis = MonitorAnalyzer().analyze([record])
         self.assertEqual([item.domain for item in analysis.domains], ["cdn.example.org"])
 
+    def test_two_tls_names_on_one_address_stay_separate_and_peers_are_not_ranked_as_devices(self):
+        def hello(name: bytes) -> bytes:
+            body = bytearray(b"\x16\x03\x01\x00\x00\x01\x00\x00\x00" + b"\x03\x03" + b"\x00" * 32 + b"\x00")
+            body += struct.pack("!H", 2) + b"\x13\x01" + b"\x01\x00"
+            extension = struct.pack("!HHHBH", 0, len(name) + 5, len(name) + 3, 0, len(name)) + name
+            return bytes(body + struct.pack("!H", len(extension)) + extension)
+
+        now = time.time()
+        analysis = MonitorAnalyzer().analyze([
+            tcp_record(1, now, 0x18, destination="1.1.1.1", source_port=50_001, payload=hello(b"one.example")),
+            tcp_record(2, now + 1, 0x18, destination="1.1.1.1", source_port=50_002, payload=hello(b"two.example")),
+        ])
+        self.assertEqual({item.domain for item in analysis.domains}, {"one.example", "two.example"})
+        with tempfile.TemporaryDirectory() as folder:
+            store = MonitorStore(Path(folder) / "watch.sqlite3")
+            try:
+                store.save(analysis)
+                self.assertEqual([row[0] for row in store.top_devices(1_800)], ["192.168.1.10"])
+            finally:
+                store.close()
+
     def test_store_reports_domains_devices_addresses_and_trend(self):
         analysis = MonitorAnalyzer().analyze(self.records)
         with tempfile.TemporaryDirectory() as folder:
