@@ -88,6 +88,12 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--include-identifiers", action="store_true")
     control = commands.add_parser("local-control", help="opt-in localhost dashboard and separately approved router actions")
     control.add_argument("--router", default="192.168.1.1", help="private LAN router address")
+    traffic = commands.add_parser("traffic-report", help="domain, address, device and trend report from stored watch sessions")
+    traffic.add_argument("--window", choices=("30m", "1h", "24h"), default="1h")
+    traffic.add_argument("--limit", type=int, default=10)
+    traffic.add_argument("--history", type=Path, help="Network Security Monitor database (default: the watch history)")
+    traffic.add_argument("--geo", action="store_true",
+                         help="look up location and network owner of public addresses (sends them to a third-party service)")
     return parser
 
 
@@ -145,6 +151,18 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{record.number:>6} {record.time_text} {source} -> {destination} "
                   f"{record.protocol} {record.length} {record.info}".rstrip())
         print(f"Read {len(records)} matching packet(s) from {args.file}")
+        return 0
+    if args.command == "traffic-report":
+        from .traffic_report import build_report, default_store_path
+        path = args.history or default_store_path()
+        if not path.exists():
+            print(f"No stored watch sessions at {path}. Run `watch` first.")
+            return 1
+        store = MonitorStore(path)
+        try:
+            print(build_report(store, args.window, max(1, min(args.limit, 100)), args.geo))
+        finally:
+            store.close()
         return 0
     if args.command == "watch":
         session = start_monitor_capture(args.interface, args.duration, snaplen=args.snaplen)

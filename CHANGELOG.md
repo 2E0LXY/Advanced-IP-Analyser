@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Network Security Monitor now names public destinations from DNS answers and TLS server names and stores per-domain traffic with its addresses and devices.
+- New `traffic-report` command summarises stored sessions over 30 minutes, 1 hour or 24 hours: trend, top domains, devices and public addresses. Location lookups are optional (`--geo`).
 ## 3.0.5 - 2026-11-20
 
 - Replaced the Local AI token and pairing tab with a plain Assistant chat that uses the AI provider saved in Settings.
