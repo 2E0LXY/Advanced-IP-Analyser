@@ -6,6 +6,10 @@
 - Wi-Fi channel chart now fits the screen so the channel numbers along the bottom are visible without scrolling; the legend scrolls separately and overlapping network labels are skipped.
 - The header shows "Not on Wi-Fi/LAN" instead of "Unavailable" when there is no local IPv4 address, for example on mobile data.
 
+## 3.0.7 - 2026-12-01
+
+- `gateway-report` now refuses HTTP redirects, so the API secret can only be sent to the gateway you named, and no longer prints the secret in header-validation errors. Upgrade from 3.0.6.
+
 ## 3.0.6 - 2026-12-01
 
 - New read-only `gateway-report` command summarises live connections from a Clash/Mihomo gateway by domain, proxy node, routing rule, device and address. The gateway must be on a private network.
