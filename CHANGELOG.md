@@ -6,7 +6,7 @@
 - Wi-Fi channel chart now fits the screen so the channel numbers along the bottom are visible without scrolling; the legend scrolls separately and overlapping network labels are skipped.
 - The header shows "Not on Wi-Fi/LAN" instead of "Unavailable" when there is no local IPv4 address, for example on mobile data.
 
-## Unreleased
+## 3.0.6 - 2026-12-01
 
 - Network Security Monitor now names public destinations from DNS answers and TLS server names and stores per-domain traffic with its addresses and devices.
 - New `traffic-report` command summarises stored sessions over 30 minutes, 1 hour or 24 hours: trend, top domains, devices and public addresses. Location lookups are optional (`--geo`).
