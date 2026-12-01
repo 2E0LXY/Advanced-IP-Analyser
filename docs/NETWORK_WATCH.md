@@ -73,4 +73,17 @@ public addresses to the third-party lookup service used by the Connections map;
 the report is otherwise computed locally. Domain data is also included in the JSON
 report from `watch --report`.
 
+## Clash/Mihomo gateway statistics
+
+```sh
+export GATEWAY_SECRET='...'
+advanced-ip-analyser gateway-report --url http://192.168.1.1:9090 --secret-env GATEWAY_SECRET
+```
+
+Reads the gateway's external-controller `GET /connections` endpoint once and groups
+live connections by domain, proxy node, routing rule, source device and public
+address. It is read-only, refuses gateways that are not on loopback or a private
+network, takes the secret from an environment variable (never the URL or command
+line), and does not store anything. Surge is not supported.
+
 Only capture networks and traffic you own or are authorized to monitor.

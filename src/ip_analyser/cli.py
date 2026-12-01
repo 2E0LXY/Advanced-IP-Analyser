@@ -95,6 +95,10 @@ def build_parser() -> argparse.ArgumentParser:
     traffic.add_argument("--history", type=Path, help="Network Security Monitor database (default: the watch history)")
     traffic.add_argument("--geo", action="store_true",
                          help="look up location and network owner of public addresses (sends them to a third-party service)")
+    gateway = commands.add_parser("gateway-report", help="read-only traffic statistics from a Clash/Mihomo gateway on your network")
+    gateway.add_argument("--url", required=True, help="external controller, for example http://192.168.1.1:9090")
+    gateway.add_argument("--secret-env", default="", help="name of the environment variable holding the API secret")
+    gateway.add_argument("--limit", type=int, default=10)
     return parser
 
 
@@ -152,6 +156,17 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{record.number:>6} {record.time_text} {source} -> {destination} "
                   f"{record.protocol} {record.length} {record.info}".rstrip())
         print(f"Read {len(records)} matching packet(s) from {args.file}")
+        return 0
+    if args.command == "gateway-report":
+        import os
+        from .gateway_stats import fetch_connections, gateway_report, summarise_connections
+        try:
+            secret = os.environ.get(args.secret_env, "") if args.secret_env else ""
+            print(gateway_report(summarise_connections(
+                fetch_connections(args.url, secret), args.limit)))
+        except ValueError as error:
+            print(f"Gateway report failed: {error}")
+            return 1
         return 0
     if args.command == "traffic-report":
         from .traffic_report import build_report, default_store_path
