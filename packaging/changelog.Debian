@@ -2,7 +2,7 @@ advanced-ip-analyser (3.0.7) stable; urgency=medium
 
   * gateway-report: refuse redirects and never print the API secret.
 
- -- Advanced IP Analyser Maintainers <maintainers@example.invalid>  Tue, 01 Dec 2026 12:00:00 +0000
+ -- Advanced IP Analyser Maintainers <maintainers@example.invalid>  Tue, 01 Dec 2026 13:00:00 +0000
 
 advanced-ip-analyser (3.0.6) stable; urgency=medium
 
