@@ -68,13 +68,24 @@ def validate_gateway_url(url: str) -> str:
     return urllib.parse.urlunsplit((parts.scheme, parts.netloc, "", "", ""))
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow a redirect: the secret must only go to the validated gateway."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def fetch_connections(url: str, secret: str = "", timeout: float = 5.0) -> list[dict]:
     base = validate_gateway_url(url)
+    if secret and (not secret.isascii() or not secret.isprintable() or secret != secret.strip()):
+        raise ValueError("the API secret contains characters that are not valid in an HTTP header "
+                         "(check for a trailing newline)")
     request = urllib.request.Request(base + "/connections", headers={"Accept": "application/json"})
     if secret:
         request.add_header("Authorization", "Bearer " + secret)
     try:
-        with urllib.request.urlopen(request, timeout=max(1.0, min(timeout, 30.0))) as response:
+        with urllib.request.build_opener(_NoRedirect).open(
+                request, timeout=max(1.0, min(timeout, 30.0))) as response:
             body = response.read(MAX_GATEWAY_RESPONSE_BYTES + 1)
     except urllib.error.HTTPError as error:
         raise ValueError("gateway rejected the request"
