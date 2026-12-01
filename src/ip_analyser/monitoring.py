@@ -105,6 +105,20 @@ class DeviceActivity:
     external_peers: set[str] = field(default_factory=set)
 
 
+@dataclass(slots=True)
+class DomainTraffic:
+    domain: str
+    bytes: int = 0
+    packets: int = 0
+    connections: int = 0
+    ips: set[str] = field(default_factory=set)
+    devices: set[str] = field(default_factory=set)
+
+
+UNRESOLVED_DOMAIN = "(unresolved)"
+MAX_DOMAIN_ADDRESSES = 20
+
+
 @dataclass(frozen=True, slots=True)
 class DnsEvent:
     timestamp: float
@@ -180,6 +194,7 @@ class Analysis:
     findings: list[Finding]
     protocols: dict[str, int]
     services: dict[int, int]
+    domains: list[DomainTraffic] = field(default_factory=list)
 
     @property
     def duration(self) -> float:
@@ -298,6 +313,63 @@ def _parse_dns(record: PacketRecord, payload: bytes) -> DnsEvent | None:
                     name.casefold(), response, flags & 0xF)
 
 
+def _dns_answers(payload: bytes) -> tuple[str, list[str]]:
+    """Return the question name and the A/AAAA addresses of a DNS response."""
+    if len(payload) < 12:
+        return "", []
+    _identifier, flags, questions, answers, _authority, _additional = struct.unpack(
+        "!HHHHHH", payload[:12])
+    if not flags & 0x8000 or questions < 1 or flags & 0xF:
+        return "", []
+    addresses: list[str] = []
+    try:
+        name, offset = _dns_name(payload, 12)
+        offset += 4
+        for _ in range(min(answers, 32)):
+            _owner, offset = _dns_name(payload, offset)
+            kind, _klass, _ttl, length = struct.unpack("!HHIH", payload[offset:offset + 10])
+            offset += 10
+            data = payload[offset:offset + length]
+            offset += length
+            if kind == 1 and length == 4:
+                addresses.append(str(ipaddress.IPv4Address(data)))
+            elif kind == 28 and length == 16:
+                addresses.append(str(ipaddress.IPv6Address(data)))
+    except (UnicodeError, ValueError, struct.error):
+        pass
+    return name.casefold(), addresses
+
+
+def _domain_traffic(flows: dict[tuple, Flow], flow_names: dict[tuple, str],
+                    names: dict[str, Counter]) -> list[DomainTraffic]:
+    """Group flows by their own TLS name, falling back to the DNS name of the address."""
+    totals: dict[str, DomainTraffic] = {}
+    for key, flow in flows.items():
+        try:
+            first = ipaddress.ip_address(flow.endpoint_a)
+            second = ipaddress.ip_address(flow.endpoint_b)
+        except ValueError:
+            continue
+        if first.is_global and not second.is_global:
+            remote, local = flow.endpoint_a, flow.endpoint_b
+        elif second.is_global and not first.is_global:
+            remote, local = flow.endpoint_b, flow.endpoint_a
+        else:
+            continue
+        candidates = names.get(remote)
+        domain = flow_names.get(key) or (
+            candidates.most_common(1)[0][0] if candidates else UNRESOLVED_DOMAIN)
+        entry = totals.setdefault(domain, DomainTraffic(domain))
+        entry.bytes += flow.bytes
+        entry.packets += flow.packets
+        entry.connections += 1
+        if len(entry.ips) < MAX_DOMAIN_ADDRESSES:
+            entry.ips.add(remote)
+        if len(entry.devices) < MAX_DOMAIN_ADDRESSES:
+            entry.devices.add(local)
+    return sorted(totals.values(), key=lambda item: item.bytes, reverse=True)
+
+
 def _tls_server_name(payload: bytes) -> str:
     try:
         if len(payload) < 9 or payload[0] != 22 or payload[5] != 1:
@@ -378,6 +450,8 @@ class MonitorAnalyzer:
         flows: dict[tuple, Flow] = {}
         devices: dict[str, DeviceActivity] = {}
         dns_events: list[DnsEvent] = []
+        remote_names: dict[str, Counter] = defaultdict(Counter)
+        flow_names: dict[tuple, str] = {}
         dhcp_servers: set[str] = set()
         protocols: Counter = Counter()
         services: Counter = Counter()
@@ -473,7 +547,13 @@ class MonitorAnalyzer:
                 dns_event = _parse_dns(record, payload)
                 if dns_event:
                     dns_events.append(dns_event)
+                    question, answers = _dns_answers(payload)
+                    if question and len(remote_names) < 20_000:
+                        for address in answers:
+                            remote_names[address][question] += 1
             hint = _application_hint(record, payload)
+            if hint.startswith("TLS server name ") and len(flow_names) < 50_000:
+                flow_names[key] = hint[16:].casefold()
             if record.protocol == "UDP" and record.source_port == 67 and record.destination_port == 68:
                 try:
                     if not ipaddress.ip_address(record.source).is_unspecified:
@@ -519,7 +599,8 @@ class MonitorAnalyzer:
                         sorted(buckets.values(), key=lambda item: item.started),
                         sorted(flows.values(), key=lambda item: item.bytes, reverse=True),
                         sorted(devices.values(), key=lambda item: item.bytes_sent + item.bytes_received,
-                               reverse=True), dns_events, findings, dict(protocols), dict(services))
+                               reverse=True), dns_events, findings, dict(protocols), dict(services),
+                        _domain_traffic(flows, flow_names, remote_names))
 
     def _findings(self, flows: list[Flow], devices: list[DeviceActivity],
                   dns: list[DnsEvent], arp_owners: dict[str, set[str]],
@@ -705,6 +786,10 @@ class MonitorStore:
                 session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
                 timestamp REAL NOT NULL, device TEXT NOT NULL, server TEXT NOT NULL,
                 name TEXT NOT NULL, response INTEGER NOT NULL, rcode INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS domains (
+                session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+                domain TEXT NOT NULL, bytes INTEGER NOT NULL, packets INTEGER NOT NULL,
+                connections INTEGER NOT NULL, ips TEXT NOT NULL, devices TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS findings (
                 session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
                 timestamp REAL NOT NULL, severity TEXT NOT NULL, category TEXT NOT NULL,
@@ -745,6 +830,11 @@ class MonitorStore:
                 [(session_id, d.timestamp, d.device, d.server, d.name, int(d.response), d.rcode)
                  for d in analysis.dns[:MAX_REPORT_ITEMS]])
             self.connection.executemany(
+                "INSERT INTO domains VALUES(?,?,?,?,?,?,?)",
+                [(session_id, d.domain, d.bytes, d.packets, d.connections,
+                  json.dumps(sorted(d.ips)), json.dumps(sorted(d.devices)))
+                 for d in analysis.domains[:MAX_REPORT_ITEMS]])
+            self.connection.executemany(
                 "INSERT INTO findings VALUES(?,?,?,?,?,?)",
                 [(session_id, f.timestamp, f.severity, f.category, f.subject, f.explanation)
                  for f in analysis.findings])
@@ -755,6 +845,81 @@ class MonitorStore:
         return self.connection.execute(
             "SELECT id,started,ended,packets,bytes,capture FROM sessions ORDER BY started DESC LIMIT ?",
             (max(1, min(limit, 1_000)),)).fetchall()
+
+    def _window_cutoff(self, window_seconds: int) -> float:
+        return time.time() - max(60, min(int(window_seconds), 90 * 86_400))
+
+    def top_domains(self, window_seconds: int, limit: int = 20) -> list[DomainTraffic]:
+        """Domains by traffic across sessions that ended inside the window."""
+        rows = self.connection.execute(
+            "SELECT d.domain,d.bytes,d.packets,d.connections,d.ips,d.devices FROM domains d "
+            "JOIN sessions s ON s.id=d.session_id WHERE s.ended >= ?",
+            (self._window_cutoff(window_seconds),)).fetchall()
+        totals: dict[str, DomainTraffic] = {}
+        for domain, size, packets, connections, ips, devices in rows:
+            entry = totals.setdefault(domain, DomainTraffic(domain))
+            entry.bytes += size
+            entry.packets += packets
+            entry.connections += connections
+            entry.ips.update(json.loads(ips))
+            entry.devices.update(json.loads(devices))
+        return sorted(totals.values(), key=lambda item: item.bytes, reverse=True)[:max(1, min(limit, 200))]
+
+    def top_devices(self, window_seconds: int, limit: int = 20) -> list[tuple[str, int, int]]:
+        """Local devices only: public servers seen as peers are not ranked."""
+        rows = self.connection.execute(
+            "SELECT d.address, SUM(d.sent), SUM(d.received) FROM devices d "
+            "JOIN sessions s ON s.id=d.session_id WHERE s.ended >= ? "
+            "GROUP BY d.address ORDER BY SUM(d.sent)+SUM(d.received) DESC",
+            (self._window_cutoff(window_seconds),)).fetchall()
+        local: list[tuple[str, int, int]] = []
+        for address, sent, received in rows:
+            try:
+                if ipaddress.ip_address(address).is_global:
+                    continue
+            except ValueError:
+                continue
+            local.append((address, int(sent), int(received)))
+        return local[:max(1, min(limit, 200))]
+
+    def top_remote_ips(self, window_seconds: int, limit: int = 20) -> list[tuple[str, int, list[str]]]:
+        """Public endpoints by bytes with the domains seen for each address."""
+        totals: Counter = Counter()
+        names: dict[str, set[str]] = defaultdict(set)
+        cutoff = self._window_cutoff(window_seconds)
+        for first, second, size in self.connection.execute(
+                "SELECT f.endpoint_a,f.endpoint_b,f.bytes FROM flows f "
+                "JOIN sessions s ON s.id=f.session_id WHERE s.ended >= ?", (cutoff,)):
+            for address, other in ((first, second), (second, first)):
+                try:
+                    if ipaddress.ip_address(address).is_global and not ipaddress.ip_address(other).is_global:
+                        totals[address] += size
+                except ValueError:
+                    continue
+        for domain, ips in self.connection.execute(
+                "SELECT d.domain,d.ips FROM domains d JOIN sessions s ON s.id=d.session_id "
+                "WHERE s.ended >= ?", (cutoff,)):
+            for address in json.loads(ips):
+                if address in totals and domain != UNRESOLVED_DOMAIN:
+                    names[address].add(domain)
+        return [(address, size, sorted(names.get(address, ()))[:5])
+                for address, size in totals.most_common(max(1, min(limit, 200)))]
+
+    def traffic_trend(self, window_seconds: int, bins: int = 12) -> list[tuple[int, int, int]]:
+        """Bytes and packets per equal time bin across the window, oldest first."""
+        bins = max(1, min(bins, 288))
+        window = max(60, min(int(window_seconds), 90 * 86_400))
+        now = time.time()
+        start = now - window
+        width = window / bins
+        totals = [[0, 0] for _ in range(bins)]
+        for started, packets, size in self.connection.execute(
+                "SELECT started,packets,bytes FROM buckets WHERE started >= ?", (int(start),)):
+            index = min(bins - 1, max(0, int((started - start) // width)))
+            totals[index][0] += size
+            totals[index][1] += packets
+        return [(int(start + index * width), size, packets)
+                for index, (size, packets) in enumerate(totals)]
 
     def baselines(self, days: int = 7) -> dict[str, float]:
         cutoff = time.time() - max(1, min(days, 90)) * 86_400
@@ -855,6 +1020,10 @@ def export_analysis(path: Path, analysis: Analysis) -> None:
                       for flow in analysis.flows[:MAX_REPORT_ITEMS]],
             "findings": [asdict(item) for item in analysis.findings],
             "dns": [asdict(item) for item in analysis.dns[:MAX_REPORT_ITEMS]],
+            "domains": [{"domain": item.domain, "bytes": item.bytes, "packets": item.packets,
+                         "connections": item.connections, "addresses": sorted(item.ips),
+                         "devices": sorted(item.devices)}
+                        for item in analysis.domains[:MAX_REPORT_ITEMS]],
         }
         path.write_text(json.dumps(value, indent=2, default=list) + "\n", encoding="utf-8")
     elif suffix == ".csv":

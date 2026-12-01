@@ -50,4 +50,27 @@ advanced-ip-analyser watch --interface any --duration 900 --snaplen 128 --report
 advanced-ip-analyser analyse-capture recording.pcap --report analysis.json
 ```
 
+## Traffic intelligence report
+
+Stored sessions can be summarised without a capture file:
+
+```sh
+advanced-ip-analyser traffic-report --window 1h        # 30m, 1h or 24h
+advanced-ip-analyser traffic-report --window 24h --geo
+```
+
+| Section | Source |
+| --- | --- |
+| Trend | Per-minute packet and byte buckets grouped into 12 equal bins |
+| Top domains | Traffic to public addresses, named from DNS answers and TLS server names; unnamed addresses are grouped as `(unresolved)` |
+| Top devices | Bytes sent and received per local address |
+| Top public addresses | Bytes per public address with the domains seen for it |
+
+A window includes every stored session that ended inside it, so a long session is
+counted whole. Encrypted DNS (DoH/DoT) and TLS Encrypted Client Hello hide names,
+which then appear as unresolved. `--geo` is off by default because it sends the
+public addresses to the third-party lookup service used by the Connections map;
+the report is otherwise computed locally. Domain data is also included in the JSON
+report from `watch --report`.
+
 Only capture networks and traffic you own or are authorized to monitor.
