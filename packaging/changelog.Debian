@@ -1,3 +1,10 @@
+advanced-ip-analyser (3.0.6) stable; urgency=medium
+
+  * Detect deauthentication floods and credential-guessing patterns; add usb-audit.
+  * Add traffic-report domain and device analytics and read-only gateway-report.
+
+ -- Advanced IP Analyser Maintainers <maintainers@example.invalid>  Tue, 01 Dec 2026 12:00:00 +0000
+
 advanced-ip-analyser (3.0.5) stable; urgency=medium
 
   * Replace the Local AI token tab with an approval-gated Assistant chat.

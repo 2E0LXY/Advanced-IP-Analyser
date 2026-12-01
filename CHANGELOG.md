@@ -6,8 +6,9 @@
 - Wi-Fi channel chart now fits the screen so the channel numbers along the bottom are visible without scrolling; the legend scrolls separately and overlapping network labels are skipped.
 - The header shows "Not on Wi-Fi/LAN" instead of "Unavailable" when there is no local IPv4 address, for example on mobile data.
 
-## Unreleased
+## 3.0.6 - 2026-12-01
 
+- New read-only `gateway-report` command summarises live connections from a Clash/Mihomo gateway by domain, proxy node, routing rule, device and address. The gateway must be on a private network.
 - Network Security Monitor now names public destinations from DNS answers and TLS server names and stores per-domain traffic with its addresses and devices.
 - New `traffic-report` command summarises stored sessions over 30 minutes, 1 hour or 24 hours: trend, top domains, devices and public addresses. Location lookups are optional (`--geo`).
 - Wi-Fi capture analysis flags deauthentication/disassociation floods and reports 802.11w protected-management-frame status per access point, with advice to require PMF.
