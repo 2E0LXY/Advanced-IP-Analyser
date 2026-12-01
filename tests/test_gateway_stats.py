@@ -71,3 +71,38 @@ class GatewayStatsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RedirectingHandler(BaseHTTPRequestHandler):
+    target = ""
+
+    def do_GET(self):
+        self.send_response(302)
+        self.send_header("Location", RedirectingHandler.target)
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+class GatewaySecretSafetyTests(unittest.TestCase):
+    def test_redirect_is_refused_and_secret_never_reaches_the_target(self):
+        Handler.seen_auth.clear()
+        target = HTTPServer(("127.0.0.1", 0), Handler)
+        gateway = HTTPServer(("127.0.0.1", 0), RedirectingHandler)
+        RedirectingHandler.target = f"http://127.0.0.1:{target.server_port}/connections"
+        for server in (target, gateway):
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with self.assertRaises(ValueError):
+                fetch_connections(f"http://127.0.0.1:{gateway.server_port}", "s3cret")
+        finally:
+            for server in (target, gateway):
+                server.shutdown()
+                server.server_close()
+        self.assertEqual(Handler.seen_auth, [])
+
+    def test_invalid_header_secret_error_does_not_echo_the_secret(self):
+        with self.assertRaises(ValueError) as caught:
+            fetch_connections("http://127.0.0.1:1", "test-secret\n")
+        self.assertNotIn("test-secret", str(caught.exception))
