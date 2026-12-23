@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- DNS benchmark catalogue (desktop and Android) grows from 36 to 78 public resolver endpoints: NextDNS, Mullvad, Neustar, UncensoredDNS, OpenNIC, SafeDNS, DNSFilter, FreeDNS, GreenTeamDNS, SmartViper, LibreDNS, PuntCAT, Swiss Privacy, NTT, Dyn, NordVPN, Surfshark, IVPN, T-Online, Quad101 and secondaries. Addresses were transcribed from a third-party infographic and are not individually verified; endpoints that do not answer show as timeouts.
+
 ## Android 1.2.12 - 2026-11-17
 
 - Fixed the LAN scan progress counter jumping from full to a larger total. Silent addresses are now retried inside the same scan step, so progress counts addresses once from 0 to the total.
