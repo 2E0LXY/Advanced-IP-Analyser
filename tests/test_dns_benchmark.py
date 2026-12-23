@@ -42,7 +42,14 @@ class DNSBenchmarkTests(unittest.TestCase):
             benchmark_resolvers(rounds=0)
         with self.assertRaises(ValueError):
             benchmark_resolvers(timeout=float("nan"))
-        self.assertEqual(len(RESOLVERS), 36)
+        self.assertEqual(len(RESOLVERS), 78)
+
+    def test_catalog_addresses_and_names_are_unique_ipv4(self):
+        import ipaddress
+        for resolver in RESOLVERS:
+            self.assertEqual(ipaddress.ip_address(resolver.address).version, 4)
+        self.assertEqual(len({r.address for r in RESOLVERS}), len(RESOLVERS))
+        self.assertEqual(len({r.name for r in RESOLVERS}), len(RESOLVERS))
 
     def test_ranking_uses_lower_jitter_when_displayed_averages_match(self):
         stable = DNSBenchmarkResult(DNSResolver("Stable", "192.0.2.1"), [8.0, 8.6])
