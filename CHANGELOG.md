@@ -7,9 +7,13 @@
 - New Distribution dialog (up to four fields), I/O graph SMA and EWMA averages, CSV export with optional UTF-8 BOM, and Zstandard (`.zst`) capture open/save (needs Python 3.14 or the `zstd` tool).
 - QUIC packets are labelled from header bits (no decryption or HTTP/3 decoding). Display filters accept English `and`/`or`/`not` and curly quotes, plus a `quic` protocol.
 
-## Unreleased
+## Android 1.2.13 - 2026-12-24
 
-- DNS benchmark catalogue (desktop and Android) grows from 36 to 78 public resolver endpoints: NextDNS, Mullvad, Neustar, UncensoredDNS, OpenNIC, SafeDNS, DNSFilter, FreeDNS, GreenTeamDNS, SmartViper, LibreDNS, PuntCAT, Swiss Privacy, NTT, Dyn, NordVPN, Surfshark, IVPN, T-Online, Quad101 and secondaries. Addresses were transcribed from a third-party infographic and are not individually verified; endpoints that do not answer show as timeouts.
+- DNS benchmark tests 78 public resolver endpoints (42 added, including NextDNS, Neustar, UncensoredDNS, OpenNIC, SafeDNS, LibreDNS, Quad101 and their secondaries). Addresses are not individually verified; non-responders show as timeouts.
+
+## 3.0.8 - 2026-12-24
+
+- DNS benchmark tests 78 public resolver endpoints (42 added, including NextDNS, Neustar, UncensoredDNS, OpenNIC, SafeDNS, LibreDNS, Quad101 and their secondaries). Addresses are not individually verified; non-responders show as timeouts.
 
 ## Android 1.2.12 - 2026-11-17
 

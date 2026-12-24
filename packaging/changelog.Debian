@@ -1,3 +1,9 @@
+advanced-ip-analyser (3.0.8) stable; urgency=medium
+
+  * DNS benchmark: add 42 public resolver endpoints (78 in total).
+
+ -- Advanced IP Analyser Maintainers <maintainers@example.invalid>  Thu, 24 Dec 2026 08:00:00 +0000
+
 advanced-ip-analyser (3.0.7) stable; urgency=medium
 
   * gateway-report: refuse redirects and never print the API secret.
