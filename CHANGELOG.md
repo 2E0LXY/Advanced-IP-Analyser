@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.0.9 - 2026-12-24
 
 - Packet viewer redesigned in the Wireshark 5.0 style: menu bar, toolbar, filter bar, colour-coded list, details tree, hex pane with byte highlighting and I/O graph. Adds 16 built-in themes (including colour-blind and high-contrast sets), Dark/Light/System appearance, contrast levels, personal `.jsonc` themes with a theme designer, and zoom.
 - New Delta, PID, Proc Name and Tag columns; process names come from a live socket snapshot and apply only to captures made on this computer.

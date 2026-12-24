@@ -1,3 +1,9 @@
+advanced-ip-analyser (3.0.9) stable; urgency=medium
+
+  * Packet viewer redesigned in the Wireshark 5.0 style with themes, new columns, Distribution, I/O graph averages, CSV BOM option, Zstandard captures and QUIC labelling.
+
+ -- Advanced IP Analyser Maintainers <maintainers@example.invalid>  Thu, 24 Dec 2026 12:00:00 +0000
+
 advanced-ip-analyser (3.0.8) stable; urgency=medium
 
   * DNS benchmark: add 42 public resolver endpoints (78 in total).
