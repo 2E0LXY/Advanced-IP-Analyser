@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import gzip
 import ipaddress
 import os
 import re
@@ -15,6 +14,8 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+
+from .capture_compress import read_capture_bytes
 
 MAX_CAPTURE_HOSTS = 64
 MAX_CAPTURE_BYTES = 512 * 1024 * 1024
@@ -401,6 +402,8 @@ def _transport_details(data: bytes, offset: int, protocol_number: int) -> tuple[
     if protocol_number == 17 and len(data) >= offset + 8:
         source_port, destination_port = struct.unpack("!HH", data[offset:offset + 4])
         ports = {source_port, destination_port}
+        if 443 in ports and len(data) >= offset + 9 and data[offset + 8] & 0x40:
+            return "QUIC", source_port, destination_port, _quic_info(data[offset + 8:])
         name = ("DNS" if 53 in ports else "mDNS" if 5353 in ports else
                 "DHCP" if ports & {67, 68, 546, 547} else
                 "SSDP" if 1900 in ports else "NTP" if 123 in ports else
@@ -411,6 +414,23 @@ def _transport_details(data: bytes, offset: int, protocol_number: int) -> tuple[
                 f"type {data[offset]}, code {data[offset + 1]}")
     names = {47: "GRE", 50: "ESP", 51: "AH", 89: "OSPF"}
     return names.get(protocol_number, f"IP protocol {protocol_number}"), None, None, ""
+
+
+def _quic_info(payload: bytes) -> str:
+    """Describe a QUIC packet from its unencrypted header bits only (no decryption)."""
+    if not payload:
+        return ""
+    if not payload[0] & 0x80:
+        return "Protected Payload (1-RTT)"
+    kinds = ("Initial", "0-RTT", "Handshake", "Retry")
+    kind = kinds[(payload[0] >> 4) & 3]
+    if len(payload) < 5:
+        return kind
+    version = int.from_bytes(payload[1:5], "big")
+    if version == 0:
+        return "Version Negotiation"
+    names = {1: "version 1", 0x6B3343CF: "version 2"}
+    return f"{kind}, {names.get(version, f'version 0x{version:08x}')}"
 
 
 def _matches(record: PacketRecord, hosts: set[str], port: int | None) -> bool:
@@ -433,11 +453,7 @@ def read_capture(path: Path, hosts: list[str] | None = None, port: int | None = 
         raise ValueError("a port filter requires at least one host")
     if not 1 <= limit <= MAX_CAPTURE_PACKETS:
         raise ValueError(f"packet analysis limit must be from 1 to {MAX_CAPTURE_PACKETS:,}")
-    opener = gzip.open if capture.suffix.lower() == ".gz" else open
-    with opener(capture, "rb") as stream:
-        content = stream.read(MAX_CAPTURE_BYTES + 1)
-    if len(content) > MAX_CAPTURE_BYTES:
-        raise ValueError("expanded capture data exceeds the 512 MiB analysis limit")
+    content = read_capture_bytes(capture, MAX_CAPTURE_BYTES)
     records = (_read_pcapng(content, MAX_CAPTURE_PACKETS)
                if content.startswith(b"\x0a\x0d\x0d\x0a")
                else _read_pcap(content, MAX_CAPTURE_PACKETS, allow_incomplete))

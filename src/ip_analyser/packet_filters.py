@@ -20,7 +20,7 @@ _COMPARISONS = {"==", "!=", ">", "<", ">=", "<=", "contains", "matches"}
 _PROTOCOLS = {
     "ip", "ipv6", "tcp", "udp", "dns", "http", "http.request", "http.response",
     "https", "tls", "ssl", "icmp", "icmpv6", "arp", "mdns", "ssdp", "dhcp",
-    "ntp", "nbns",
+    "ntp", "nbns", "quic",
 }
 _FIELDS = {
     "ip.addr", "ip.src", "ip.dst", "tcp.port", "tcp.srcport", "tcp.dstport",
@@ -81,6 +81,8 @@ _TOKEN = re.compile(
 def _tokenize(expression: str) -> list[_Token]:
     if len(expression) > MAX_FILTER_LENGTH:
         raise FilterSyntaxError(f"filter is limited to {MAX_FILTER_LENGTH} characters")
+    expression = (expression.replace("\u201c", '"').replace("\u201d", '"')
+                  .replace("\u2018", "'").replace("\u2019", "'"))
     tokens: list[_Token] = []
     position = 0
     while position < len(expression):
@@ -94,6 +96,8 @@ def _tokenize(expression: str) -> list[_Token]:
         text = match.group(kind)
         if kind == "word" and text.casefold() in {"contains", "matches"}:
             kind, text = "op", text.casefold()
+        elif kind == "word" and text.casefold() in {"and", "or", "not"}:
+            kind, text = "op", {"and": "&&", "or": "||", "not": "!"}[text.casefold()]
         tokens.append(_Token(kind, text, match.start() + 1))
         if len(tokens) > MAX_FILTER_TOKENS:
             raise FilterSyntaxError(f"filter is limited to {MAX_FILTER_TOKENS} tokens")
@@ -372,6 +376,8 @@ def packet_fields(record: PacketRecord) -> PacketFields:
         values.update({"udp.srcport": [source_port], "udp.dstport": [destination_port],
                        "udp.port": [source_port, destination_port]})
         app_offset = payload + 8
+        if 443 in (source_port, destination_port) and len(data) > app_offset and data[app_offset] & 0x40:
+            protocols.add("quic")
     elif transport == 1:
         protocols.add("icmp")
     elif transport == 58:
