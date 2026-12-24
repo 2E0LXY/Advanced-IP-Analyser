@@ -23,9 +23,12 @@ green field means the expression is valid and a red field explains an error.
 | TCP termination/reset | `tcp.flags.fin == 1`, `tcp.flags.rst == 1` |
 | TCP data or frame size | `tcp.len > 0`, `frame.len > 1000` |
 | Other protocols | `icmp`, `icmpv6`, `arp`, `mdns`, `ssdp`, `dhcp`, `ntp`, `nbns` |
+| QUIC (UDP/443, header bits only) | `quic` |
 
 Comparisons are `==`, `!=`, `>`, `<`, `>=`, `<=`, `contains`, and `matches`.
-Combine conditions with `&&` (AND), `||` (OR), `!` (NOT), and parentheses:
+Combine conditions with `&&` (AND), `||` (OR), `!` (NOT), and parentheses. The English
+words `and`, `or` and `not` work too, in any letter case, and curly quotes
+(“example.com”) are accepted around text values:
 
 ```text
 ip.addr == 192.168.1.10 && (http || dns)

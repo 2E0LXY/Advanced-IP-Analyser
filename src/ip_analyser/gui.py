@@ -4,7 +4,6 @@ import getpass
 import ipaddress
 import json
 import queue
-import shutil
 import sys
 import threading
 import tkinter as tk
@@ -70,21 +69,14 @@ from .network_operations import (
     scan_change_summary,
     selected_policy_changes,
 )
-from .packet_filters import (
-    QUICK_FILTERS,
-    FilterSyntaxError,
-    compile_filter,
-    load_saved_filters,
-    save_saved_filters,
-)
 from .packet_tools import (
     PacketRecord,
     capture_live,
     list_capture_interfaces,
-    packet_hex_preview,
     read_capture,
     validate_interface,
 )
+from .packet_viewer import PacketViewer
 from .scan_history import latest_evidence, latest_network_watch_evidence, record_scan
 from .scanner import DEFAULT_PORTS, Scanner
 from .smart_home_gui import SmartHomeView
@@ -130,187 +122,6 @@ def merge_scan_targets(*groups: list[str]) -> list[str]:
                 seen.add(key)
                 merged.append(address)
     return merged
-
-
-class PacketViewer(ttk.Frame):
-    """Packet analysis workspace embedded in the main application."""
-
-    def __init__(self, parent: tk.Misc, capture: Path, records: list[PacketRecord],
-                 on_open_capture=None):
-        super().__init__(parent)
-        self.capture = capture
-        self.records = records
-        self.records_by_item: dict[str, PacketRecord] = {}
-
-        header = ttk.Frame(self, padding=12)
-        header.pack(fill="x")
-        title = ttk.Frame(header)
-        title.pack(side="left", fill="x", expand=True)
-        ttk.Label(title, text="Packet Analysis",
-                  font=("Segoe UI", 20, "bold")).pack(anchor="w")
-        self.match_count = ttk.Label(
-            title, text=f"{capture.name} · {len(records):,} displayed packet(s)", foreground="#90abc4")
-        self.match_count.pack(anchor="w", pady=(2, 0))
-        if on_open_capture is not None:
-            ttk.Button(header, text="Open another capture…",
-                       command=on_open_capture).pack(side="right", padx=(8, 0))
-        ttk.Button(header, text="Save capture as…", command=self.save_capture).pack(side="right")
-
-        filter_bar = ttk.Frame(self, padding=(12, 0, 12, 8))
-        filter_bar.pack(fill="x")
-        ttk.Label(filter_bar, text="Display filter").pack(side="left")
-        self.filter_text = tk.StringVar()
-        self.filter_predicate = compile_filter("")
-        self.saved_filters: dict[str, str] = {}
-        try:
-            self.saved_filters = load_saved_filters()
-        except (OSError, ValueError):
-            pass
-        self.filter_entry = tk.Entry(filter_bar, textvariable=self.filter_text, relief="solid",
-                                     borderwidth=1, background="#ffffff", foreground="#17324d")
-        self.filter_entry.pack(side="left", fill="x", expand=True, padx=(8, 4), ipady=3)
-        self.filter_entry.bind("<Return>", lambda _event: self.apply_filter())
-        ttk.Button(filter_bar, text="Apply", command=self.apply_filter).pack(side="left", padx=(0, 4))
-        ttk.Button(filter_bar, text="Clear", command=lambda: self.set_filter("")).pack(side="left", padx=(0, 4))
-        self.filter_button = ttk.Menubutton(filter_bar, text="Quick filters")
-        self.filter_menu = tk.Menu(self.filter_button, tearoff=False)
-        self.filter_button.configure(menu=self.filter_menu)
-        self.filter_button.pack(side="left", padx=(0, 4))
-        ttk.Button(filter_bar, text="Save filter…", command=self.save_filter).pack(side="left")
-        self.filter_status = ttk.Label(self, text="Filters change the display only; capture data is unchanged.",
-                                       padding=(12, 0, 12, 6))
-        self.filter_status.pack(fill="x")
-        self.rebuild_filter_menu()
-
-        pane = ttk.Panedwindow(self, orient="vertical")
-        pane.pack(fill="both", expand=True, padx=12, pady=(0, 12))
-        table_frame = ttk.Frame(pane)
-        detail_frame = ttk.Frame(pane)
-        pane.add(table_frame, weight=3)
-        pane.add(detail_frame, weight=2)
-
-        columns = ("number", "time", "source", "sport", "destination", "dport",
-                   "protocol", "length", "info")
-        self.table = ttk.Treeview(table_frame, columns=columns, show="headings", selectmode="browse")
-        widths = (60, 105, 190, 70, 190, 70, 85, 70, 180)
-        for column, width in zip(columns, widths):
-            self.table.heading(column, text=column.title())
-            self.table.column(column, width=width, anchor="w", stretch=column in {"source", "destination", "info"})
-        scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=self.table.yview)
-        self.table.configure(yscrollcommand=scrollbar.set)
-        self.table.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
-        self.table.bind("<<TreeviewSelect>>", self.show_detail)
-
-        ttk.Label(detail_frame, text="Packet bytes (first 512 bytes)").pack(anchor="w", pady=(6, 4))
-        self.detail = tk.Text(detail_frame, height=12, wrap="none", font=("TkFixedFont", 9), state="disabled")
-        self.detail.pack(fill="both", expand=True)
-        self.refresh()
-
-    def refresh(self) -> None:
-        self.table.delete(*self.table.get_children())
-        self.records_by_item.clear()
-        displayed = 0
-        for record in self.records:
-            if not self.filter_predicate(record):
-                continue
-            item = self.table.insert("", "end", values=(
-                record.number, record.time_text, record.source, record.source_port or "",
-                record.destination, record.destination_port or "", record.protocol,
-                record.length, record.info))
-            self.records_by_item[item] = record
-            displayed += 1
-        self.match_count.configure(text=f"{displayed:,} of {len(self.records):,} displayed packet(s)")
-
-    def apply_filter(self) -> None:
-        expression = self.filter_text.get().strip()
-        try:
-            predicate = compile_filter(expression)
-        except FilterSyntaxError as error:
-            self.filter_entry.configure(background="#ffd7d7")
-            self.filter_status.configure(text=f"Filter error: {error}", foreground="#8b1a1a")
-            return
-        self.filter_predicate = predicate
-        self.filter_entry.configure(background="#d9f7d9")
-        self.filter_status.configure(
-            text="Valid display filter · capture data is unchanged.", foreground="#176b31")
-        self.refresh()
-
-    def set_filter(self, expression: str) -> None:
-        self.filter_text.set(expression)
-        self.apply_filter()
-
-    def rebuild_filter_menu(self) -> None:
-        self.filter_menu.delete(0, "end")
-        for name, expression in QUICK_FILTERS:
-            self.filter_menu.add_command(label=name, command=lambda value=expression: self.set_filter(value))
-        if self.saved_filters:
-            self.filter_menu.add_separator()
-            for name, expression in sorted(self.saved_filters.items(), key=lambda item: item[0].casefold()):
-                submenu = tk.Menu(self.filter_menu, tearoff=False)
-                submenu.add_command(label="Use", command=lambda value=expression: self.set_filter(value))
-                submenu.add_command(label="Delete", command=lambda value=name: self.delete_filter(value))
-                self.filter_menu.add_cascade(label=f"Saved · {name}", menu=submenu)
-
-    def save_filter(self) -> None:
-        expression = self.filter_text.get().strip()
-        try:
-            compile_filter(expression)
-        except FilterSyntaxError as error:
-            messagebox.showerror("Invalid filter", str(error), parent=self)
-            return
-        if not expression:
-            messagebox.showinfo("Nothing to save", "Enter a display filter first.", parent=self)
-            return
-        name = simpledialog.askstring("Save display filter", "Filter name:", parent=self)
-        if not name:
-            return
-        updated = dict(self.saved_filters)
-        updated[name.strip()] = expression
-        try:
-            save_saved_filters(updated)
-        except (OSError, ValueError) as error:
-            messagebox.showerror("Could not save filter", str(error), parent=self)
-            return
-        self.saved_filters = updated
-        self.rebuild_filter_menu()
-
-    def delete_filter(self, name: str) -> None:
-        if not messagebox.askyesno("Delete display filter", f"Delete {name!r}?", parent=self):
-            return
-        updated = dict(self.saved_filters)
-        updated.pop(name, None)
-        try:
-            save_saved_filters(updated)
-        except (OSError, ValueError) as error:
-            messagebox.showerror("Could not delete filter", str(error), parent=self)
-            return
-        self.saved_filters = updated
-        self.rebuild_filter_menu()
-
-    def show_detail(self, _event=None) -> None:
-        selected = self.table.selection()
-        if not selected or selected[0] not in self.records_by_item:
-            return
-        record = self.records_by_item[selected[0]]
-        heading = (f"Packet {record.number} · {record.protocol} · {record.source}"
-                   f"{':' + str(record.source_port) if record.source_port else ''} → {record.destination}"
-                   f"{':' + str(record.destination_port) if record.destination_port else ''}\n\n")
-        self.detail.configure(state="normal")
-        self.detail.delete("1.0", "end")
-        self.detail.insert("1.0", heading + packet_hex_preview(record))
-        self.detail.configure(state="disabled")
-
-    def save_capture(self) -> None:
-        destination = filedialog.asksaveasfilename(
-            parent=self, defaultextension=".pcap", initialfile=self.capture.name,
-            filetypes=[("PCAP capture", "*.pcap"), ("All files", "*")])
-        if not destination:
-            return
-        try:
-            shutil.copyfile(self.capture, destination)
-        except OSError as error:
-            messagebox.showerror("Save failed", str(error), parent=self)
 
 
 class Application(tk.Tk):
@@ -843,10 +654,12 @@ class Application(tk.Tk):
         ttk.Button(empty, text="Choose capture file…", command=self.open_packet_capture,
                    style="Accent.TButton").pack(anchor="w")
 
-    def _show_packet_workspace(self, path: Path, records: list[PacketRecord]) -> None:
+    def _show_packet_workspace(self, path: Path, records: list[PacketRecord],
+                               local_capture: bool = False) -> None:
         for child in self.packet_workspace.winfo_children():
             child.destroy()
-        viewer = PacketViewer(self.packet_workspace, path, records, self.open_packet_capture)
+        viewer = PacketViewer(self.packet_workspace, path, records, self.open_packet_capture,
+                              local_capture=local_capture)
         viewer.pack(fill="both", expand=True)
         self.packet_viewer = viewer
         self._navigate(self.packet_analysis_page)
@@ -2107,9 +1920,9 @@ class Application(tk.Tk):
                         messagebox.showwarning("Remote action results", "\n".join(
                             f"{result.host}: {result.detail}" for result in failed))
                 elif event[0] == "packet_done":
-                    _, path, records = event
+                    _, path, records, *extra = event
                     self.status.configure(text=f"Packet analysis ready: {len(records):,} matching packet(s)")
-                    self._show_packet_workspace(path, records)
+                    self._show_packet_workspace(path, records, local_capture=bool(extra and extra[0]))
                     return
                 elif event[0] == "packet_error":
                     self.status.configure(text="Packet operation failed")
@@ -2443,7 +2256,7 @@ class Application(tk.Tk):
         try:
             path = capture_live(addresses, interface, port, duration)
             self.events.put(("packet_done", path, read_capture(
-                path, addresses, port, GUI_PACKET_LIMIT)))
+                path, addresses, port, GUI_PACKET_LIMIT), True))
         except (OSError, RuntimeError, ValueError) as error:
             self.events.put(("packet_error", error))
 
@@ -2477,7 +2290,7 @@ class Application(tk.Tk):
 
     def open_packet_capture(self) -> None:
         name = filedialog.askopenfilename(filetypes=[
-            ("Packet captures", "*.pcap *.pcapng *.cap *.pcap.gz *.pcapng.gz"),
+            ("Packet captures", "*.pcap *.pcapng *.cap *.pcap.gz *.pcapng.gz *.pcap.zst *.pcapng.zst"),
             ("All files", "*")])
         if not name:
             return

@@ -298,7 +298,7 @@ def load_personal_themes(directory: Path | None = None) -> dict[str, Theme]:
 
 
 def theme_to_jsonc(theme: Theme) -> str:
-    lines = ["{", f'  // Personal theme for the Advanced IP Analyser packet viewer', f'  "name": {json.dumps(theme.name)},',
+    lines = ["{", '  // Personal theme for the Advanced IP Analyser packet viewer', f'  "name": {json.dumps(theme.name)},',
              f'  "dark": {json.dumps(theme.dark)},']
     keys = _COLOUR_FIELDS
     for index, key in enumerate(keys):

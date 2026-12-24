@@ -289,7 +289,12 @@ not required. Windows uses built-in `pktmon`; Debian uses native `AF_PACKET`.
 **Packets → Capture selected host/service** retains only the selected
 IP scope and optional selected port for 1-300 seconds and no more than 100,000
 packets. **Open capture file for selection** reads bounded Ethernet PCAP, PCAPNG,
-and gzip-compressed captures.
+and gzip- or Zstandard-compressed captures.
+
+The viewer follows the Wireshark 5.0 layout with 16 themes (dark, light, colour-blind and
+high-contrast), zoom, Delta/PID/Proc Name/Tag columns, a Distribution dialog, an I/O graph
+with SMA/EWMA averages, CSV export, and QUIC labelling from header bits (no decryption).
+See [docs/PACKET_ANALYSIS.md](docs/PACKET_ANALYSIS.md).
 
 The viewer shows packet number/time, endpoints, TCP/UDP ports, protocol, original
 length, summary, and the first 512 captured bytes. Supported summaries include

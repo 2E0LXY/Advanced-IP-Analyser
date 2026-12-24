@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Packet viewer redesigned in the Wireshark 5.0 style: menu bar, toolbar, filter bar, colour-coded list, details tree, hex pane with byte highlighting and I/O graph. Adds 16 built-in themes (including colour-blind and high-contrast sets), Dark/Light/System appearance, contrast levels, personal `.jsonc` themes with a theme designer, and zoom.
+- New Delta, PID, Proc Name and Tag columns; process names come from a live socket snapshot and apply only to captures made on this computer.
+- New Distribution dialog (up to four fields), I/O graph SMA and EWMA averages, CSV export with optional UTF-8 BOM, and Zstandard (`.zst`) capture open/save (needs Python 3.14 or the `zstd` tool).
+- QUIC packets are labelled from header bits (no decryption or HTTP/3 decoding). Display filters accept English `and`/`or`/`not` and curly quotes, plus a `quic` protocol.
+
+## Unreleased
+
 - DNS benchmark catalogue (desktop and Android) grows from 36 to 78 public resolver endpoints: NextDNS, Mullvad, Neustar, UncensoredDNS, OpenNIC, SafeDNS, DNSFilter, FreeDNS, GreenTeamDNS, SmartViper, LibreDNS, PuntCAT, Swiss Privacy, NTT, Dyn, NordVPN, Surfshark, IVPN, T-Online, Quad101 and secondaries. Addresses were transcribed from a third-party infographic and are not individually verified; endpoints that do not answer show as timeouts.
 
 ## Android 1.2.12 - 2026-11-17
