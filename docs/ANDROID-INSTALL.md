@@ -53,6 +53,9 @@ file.
   and advertised bandwidth; the details below each graph remain scrollable.
   Refresh can be requested every 1–5 seconds; Android may throttle radio scans and
   repeat its latest result.
+- Room survey uses precise location (required by Android to read Wi-Fi signal)
+  and the accelerometer and rotation sensors. Surveys stay on the phone; GPS
+  coordinates are only shared if you choose to include them.
 - Connecting to a selected Wi-Fi network always uses Android's system approval.
 - The live DNS monitor uses Android's local VPN interface. It does not connect
   to a commercial VPN or send DNS history to the desktop.

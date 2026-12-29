@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Android: new **Room survey** on the Wi-Fi page. Walk the edge of a room to draw its outline, walk inside it to record signal, repeat for more rooms, then see a heatmap of the whole plan. Surveys are saved on the phone and can be shared as PNG or CSV. Movement comes from step counting and phone direction, so plans are approximate; not yet tested on a physical phone.
+
 ## 3.0.9 - 2026-12-24
 
 - Packet viewer redesigned in the Wireshark 5.0 style: menu bar, toolbar, filter bar, colour-coded list, details tree, hex pane with byte highlighting and I/O graph. Adds 16 built-in themes (including colour-blind and high-contrast sets), Dark/Light/System appearance, contrast levels, personal `.jsonc` themes with a theme designer, and zoom.
