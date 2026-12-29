@@ -101,6 +101,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import uk.co.twoe0lxy.ipanalyser.data.HostResult
+import uk.co.twoe0lxy.ipanalyser.ui.main.servers.ServersEntry
 import uk.co.twoe0lxy.ipanalyser.data.ScannerUtils
 import uk.co.twoe0lxy.ipanalyser.data.SmartDevice
 import uk.co.twoe0lxy.ipanalyser.data.DnsEvent
@@ -943,6 +944,7 @@ private fun ToolsPage(
   var sftpPath by rememberSaveable { mutableStateOf(".") }
   var desktopAddress by rememberSaveable { mutableStateOf(state.pairedDesktop) }
   var pairingToken by remember { mutableStateOf("") }
+  var serversOpen by rememberSaveable { mutableStateOf(false) }
   fun startDnsService() {
     ContextCompat.startForegroundService(context, Intent(context, DnsMonitorService::class.java).setAction(DnsMonitorService.ACTION_START))
   }
@@ -960,6 +962,8 @@ private fun ToolsPage(
   Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
     PageHeading("Network toolkit", "Diagnostics, security, SSH and Smart Home", Icons.Outlined.Analytics)
     Spacer(Modifier.height(12.dp))
+    ServersEntry(serversOpen) { serversOpen = it }
+    Spacer(Modifier.height(8.dp))
     OutlinedTextField(
       value = target,
       onValueChange = { target = it },
