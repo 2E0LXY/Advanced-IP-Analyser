@@ -88,6 +88,37 @@ def open_service(service: str, host: str, port: int | None = None, username: str
         raise ValueError(f"unsupported service: {service}")
 
 
+def open_ssh_terminal(host: str, port: int = 22, username: str = "", identity_file: str = "") -> None:
+    """Open an interactive SSH session in the native terminal; host names are allowed.
+
+    OpenSSH itself prompts for unknown host keys and refuses changed ones.
+    """
+    if (not host or host.startswith("-") or
+            not re.fullmatch(r"[A-Za-z0-9._:%-]+", host)):
+        raise ValueError("host name or address contains unsupported characters")
+    validate_ssh_username(username)
+    if not 1 <= port <= 65_535:
+        raise ValueError("port must be between 1 and 65535")
+    if identity_file.startswith("-") or any(ord(char) < 32 for char in identity_file):
+        raise ValueError("identity file path contains unsupported characters")
+    options = ["-o", "ClearAllForwardings=yes"]
+    if port != 22:
+        options += ["-p", str(port)]
+    if identity_file:
+        options += ["-i", os.path.expanduser(identity_file)]
+    destination = f"{username}@{host}" if username else host
+    if os.name == "nt":
+        executable = shutil.which("ssh")
+        if not executable:
+            raise RuntimeError("install the Windows OpenSSH Client to open SSH sessions")
+        subprocess.Popen([executable, *options, "--", destination], creationflags=CREATE_NEW_CONSOLE)
+        return
+    terminal = shutil.which("x-terminal-emulator")
+    if not terminal or not shutil.which("ssh"):
+        raise RuntimeError("install x-terminal-emulator and openssh-client to open SSH sessions")
+    subprocess.Popen([terminal, "-e", "ssh", *options, "--", destination])
+
+
 def open_network_tool(tool: str, host: str) -> None:
     """Launch a bounded diagnostic in a terminal without invoking a shell."""
     ipaddress.ip_address(host)
