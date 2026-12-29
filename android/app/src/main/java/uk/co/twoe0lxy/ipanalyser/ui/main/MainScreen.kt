@@ -132,6 +132,12 @@ fun MainScreen(
   var selectedPage by rememberSaveable { mutableIntStateOf(0) }
   var showNetworkDashboard by rememberSaveable { mutableStateOf(false) }
   val pages = AppPage.entries
+  var showRoomSurvey by rememberSaveable { mutableStateOf(false) }
+  if (showRoomSurvey) {
+    // Full screen, so that switching tabs cannot silently abandon a survey.
+    RoomSurveyScreen(onClose = { showRoomSurvey = false }, modifier = modifier)
+    return
+  }
 
   Scaffold(
     modifier = modifier.fillMaxSize(),
@@ -210,7 +216,7 @@ fun MainScreen(
         }
         AppPage.Lan -> LanPage(state, viewModel::scanLan, viewModel::refreshNetwork, viewModel::toggleFavorite)
         AppPage.Wifi -> WifiPage(state, viewModel::scanWifi, viewModel::toggleWifiMonitor,
-          viewModel::clearWifiHistory, viewModel::connectWifi)
+          viewModel::clearWifiHistory, viewModel::connectWifi, onRoomSurvey = { showRoomSurvey = true })
         AppPage.DnsBench -> DnsBenchmarkPage(state, viewModel::toggleDnsBenchmark)
         AppPage.Tools -> ToolsPage(
           state,
@@ -478,6 +484,7 @@ private fun WifiPage(
   onToggleMonitor: (Int) -> Unit,
   onClearHistory: () -> Unit,
   onConnect: (WifiNetwork, String) -> Unit,
+  onRoomSurvey: () -> Unit,
 ) {
   val context = LocalContext.current
   val permissions = remember {
@@ -510,6 +517,14 @@ private fun WifiPage(
   Column(Modifier.fillMaxSize().padding(16.dp)) {
     PageHeading("Wi-Fi analyzer", "Nearby channels, bandwidth and two-hour signal history", Icons.Outlined.Wifi)
     Spacer(Modifier.height(12.dp))
+    Button(
+      onClick = {
+        if (state.wifiMonitoring) onToggleMonitor(refreshSeconds)
+        onRoomSurvey()
+      },
+      modifier = Modifier.fillMaxWidth(),
+    ) { Text("Room survey · heatmap your rooms") }
+    Spacer(Modifier.height(6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       listOf("Networks", "History", "Channels").forEachIndexed { index, label ->
         if (viewMode == index) Button(onClick = { viewMode = index }, modifier = Modifier.weight(1f)) { Text(label, fontSize = 11.sp) }
