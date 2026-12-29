@@ -272,6 +272,22 @@ New, missing and changed describe the difference between two observations, not n
 AUTOMATION, PRIVACY AND LIMITS
 The saved policy controls interval, quiet hours, change categories, an optional HTTPS webhook and report folder. It never stores SNMP credentials. External communication occurs only when you explicitly refresh CISA KEV, configure a webhook, use public name resolution, or target a remote service. Accurate per-device traffic requires a capture point that can observe traffic; switched networks normally hide traffic between other clients. Windows uses built-in pktmon, with Npcap/Wireshark or TShark only as optional fallbacks. Scan and monitor only systems you own or are authorised to administer.
 """),
+    _section("servers", "Servers", "Monitor and manage your own servers over SSH.", """
+WHAT IT DOES
+Servers keeps a list of machines you administer and shows their CPU, load, uptime, memory, swap, disks, network throughput, TCP connections and busiest processes. It can list and control docker or podman containers, run saved commands on several servers, open a terminal, browse files over SFTP and send Wake-on-LAN.
+
+HOW IT WORKS
+Everything uses the OpenSSH client already on this computer (ssh, sftp, ssh-keyscan and ssh-keygen). On Windows 10/11 it is the optional feature OpenSSH Client. Login is by SSH key or agent only; the app never asks for, stores or passes a password or passphrase. Host keys are checked strictly. Linux values come from /proc and POSIX tools, including BusyBox and OpenWrt. macOS, FreeBSD and Windows servers are supported on a best-effort basis. Rates need two samples. On Debian one login is shared between samples; on Windows one long-running connection sends them.
+
+HOW TO USE IT
+Choose Add, then Verify host key and compare the SHA-256 fingerprint with one read on the server itself before approving it. Start monitoring samples about every five seconds while this page is open. Overview checks every saved server once. For commands, Ctrl+click several servers, select a snippet and Run; the exact command and targets are shown for confirmation. Container changes and file deletion also ask first. From a command line, advanced-ip-analyser server-status prints a read-only report.
+
+WHAT THE VALUES MEAN
+Not available means the server did not provide a value; it is never a zero. A rate is also unavailable on the first sample and after a counter resets. Process CPU on Linux comes from ps and is an average over the life of the process. Command output is limited per server and marked when cut.
+
+SAFETY AND LIMITS
+A changed host key is refused and known_hosts is never overwritten; confirm the reason with the administrator. Snippets run with your account's rights on real machines. SSH tunnels and port forwarding, HTTP or SOCKS proxy settings and password login are deliberately not provided. Only connect to systems you own or are authorised to manage.
+"""),
     _section("settings_updates", "Settings, Updates and Shortcuts", "Configure AI providers, understand updates and use keyboard navigation.", """
 SETTINGS
 AI Settings supports OpenAI, Gemini and OpenRouter. Each provider has separate credentials. Refresh models asks that provider for models available to the supplied key. Non-secret preferences are stored locally; API keys use Windows Credential Manager or Debian Secret Service. Delete saved key removes the selected provider secret. AI analysis always shows the exact bounded outbound preview and requires explicit approval before transmission.
@@ -303,6 +319,7 @@ TAB_HELP = {
     "security_posture": "security_posture",
     "diagnostics": "diagnostics",
     "favorites": "favorites",
+    "servers": "servers",
     "wifi_analyzer": "wifi_analyzer",
     "packet_analysis": "packet_analysis",
     "web_security": "web_security",

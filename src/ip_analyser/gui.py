@@ -77,6 +77,7 @@ from .packet_tools import (
     validate_interface,
 )
 from .packet_viewer import PacketViewer
+from .remote_servers_gui import RemoteServersView
 from .scan_history import latest_evidence, latest_network_watch_evidence, record_scan
 from .scanner import DEFAULT_PORTS, Scanner
 from .smart_home_gui import SmartHomeView
@@ -259,6 +260,7 @@ class Application(tk.Tk):
         self.posture_page = ttk.Frame(self.notebook)
         self.diagnostic_page = ttk.Frame(self.notebook)
         self.favorites_page = ttk.Frame(self.notebook)
+        self.servers_page = ttk.Frame(self.notebook)
         self.wifi_analyzer_page = ttk.Frame(self.notebook)
         self.packet_analysis_page = ttk.Frame(self.notebook)
         self.web_security_page = ttk.Frame(self.notebook)
@@ -276,6 +278,7 @@ class Application(tk.Tk):
         self.notebook.add(self.posture_page, text="Security Posture")
         self.notebook.add(self.diagnostic_page, text="Diagnostics")
         self.notebook.add(self.favorites_page, text="Favorites")
+        self.notebook.add(self.servers_page, text="Servers")
         self.notebook.add(self.wifi_analyzer_page, text="Wi-Fi Analyzer")
         self.notebook.add(self.packet_analysis_page, text="Packet Analysis")
         self.notebook.add(self.web_security_page, text="Web Security")
@@ -470,6 +473,7 @@ class Application(tk.Tk):
         self._build_operations()
         self._build_endpoint_posture()
         self._build_diagnostics()
+        self._build_servers()
         self._build_specialist_tools()
         self._install_context_help_buttons()
         self.notebook.bind("<<NotebookTabChanged>>", self._on_main_tab_changed, add="+")
@@ -525,6 +529,8 @@ class Application(tk.Tk):
             return
         selected = self.notebook.select()
         self.system_monitor.set_active(selected == str(self.system_monitor_page))
+        if hasattr(self, "servers"):
+            self.servers.set_active(selected == str(self.servers_page))
         if selected == str(self.cyber_page) and hasattr(self, "cyber_platform"):
             self.cyber_platform.refresh()
 
@@ -585,6 +591,13 @@ class Application(tk.Tk):
     def _build_disk_usage(self) -> None:
         self.disk_usage = DiskUsageView(self.disk_usage_page)
         self.disk_usage.pack(fill="both", expand=True, padx=6)
+
+    def _build_servers(self) -> None:
+        self.servers = RemoteServersView(
+            self.servers_page,
+            scan_hosts=lambda: self.selected_hosts() or [host for host in self.results if host.reachable],
+            networks=lambda: self.network_presets)
+        self.servers.pack(fill="both", expand=True, padx=6)
 
     def _build_dns_benchmark(self) -> None:
         self.dns_benchmark = DNSBenchmarkView(self.dns_benchmark_page)
@@ -822,6 +835,7 @@ class Application(tk.Tk):
             (self.posture_page, "security_posture", "Security Posture"),
             (self.diagnostic_page, "diagnostics", "Diagnostics"),
             (self.favorites_page, "favorites", "Favorites"),
+            (self.servers_page, "servers", "Servers"),
             (self.wifi_analyzer_page, "wifi_analyzer", "Wi-Fi Analyzer"),
             (self.packet_analysis_page, "packet_analysis", "Packet Analysis"),
             (self.web_security_page, "web_security", "Web Security"),

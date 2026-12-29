@@ -78,6 +78,20 @@ advanced-ip-analyser \- discover and inventory authorized network hosts
 [
 .B --exclude PATH
 ]
+.br
+.B advanced-ip-analyser server-status TARGET
+[
+.B --port PORT
+]
+[
+.B --identity FILE
+]
+[
+.B --interval SECONDS
+]
+[
+.B --json
+]
 .SH DESCRIPTION
 Advanced IP Analyser scans an IPv4 or IPv6 address, CIDR, or inclusive range,
 identifies reachable devices and common TCP services, and exports inventories.
@@ -103,6 +117,14 @@ AI Settings stores separate OpenAI, Gemini, and OpenRouter keys in the desktop
 Secret Service keyring and retrieves live model choices from each provider.
 AI analysis requires an exact outbound-data preview and explicit approval.
 Results and remediation rules are advisory and are never executed automatically.
+.SH SERVERS
+The Servers page and
+.B server-status
+report on machines you administer through the system OpenSSH client.
+.B server-status
+is read-only; TARGET is a saved server name or user@host. Login is by SSH key or
+agent only, and the host key must already be in known_hosts. Passwords are never
+stored, and no SSH tunnels or port forwards are created.
 .SH DISPLAY FILTERS
 The packet viewer and
 .B open-capture --filter
@@ -115,6 +137,9 @@ stores the current user's saved devices.
 .br
 .I ~/.config/advanced-ip-analyser/packet-filters.json
 stores named packet display filters.
+.br
+.I ~/.config/advanced-ip-analyser/servers.json
+stores server profiles and command snippets, without passwords.
 .br
 .I ~/.config/advanced-ip-analyser/ai-settings.json
 stores non-secret provider and model preferences. API keys remain in Secret Service.

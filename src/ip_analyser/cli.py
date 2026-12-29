@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import sys
+from dataclasses import replace
 from pathlib import Path
 
 from .actions import wake
@@ -20,6 +22,15 @@ from .packet_tools import (
     list_capture_interfaces,
     read_capture,
     start_monitor_capture,
+)
+from .remote_servers import (
+    RemoteError,
+    ServerProfile,
+    ServerStore,
+    SshClient,
+    format_report,
+    parse_target,
+    sample_to_dict,
 )
 from .scanner import Scanner
 from .storage import export
@@ -89,6 +100,13 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--include-identifiers", action="store_true")
     control = commands.add_parser("local-control", help="opt-in localhost dashboard and separately approved router actions")
     control.add_argument("--router", default="192.168.1.1", help="private LAN router address")
+    server = commands.add_parser(
+        "server-status", help="read-only status of a saved server or user@host over SSH (key login)")
+    server.add_argument("target", help="saved server name, or user@host")
+    server.add_argument("--port", type=int, help="SSH port (default: the saved port, or 22)")
+    server.add_argument("--identity", default="", help="SSH identity file path")
+    server.add_argument("--interval", type=float, default=2.0, help="seconds between the two samples (1 to 60)")
+    server.add_argument("--json", action="store_true", help="print JSON")
     traffic = commands.add_parser("traffic-report", help="domain, address, device and trend report from stored watch sessions")
     traffic.add_argument("--window", choices=("30m", "1h", "24h"), default="1h")
     traffic.add_argument("--limit", type=int, default=10)
@@ -100,6 +118,36 @@ def build_parser() -> argparse.ArgumentParser:
     gateway.add_argument("--secret-env", default="", help="name of the environment variable holding the API secret")
     gateway.add_argument("--limit", type=int, default=10)
     return parser
+
+
+def _server_status(args: argparse.Namespace) -> int:
+    client = SshClient()
+    try:
+        saved = None
+        if "@" not in args.target or ServerStore().path.exists():
+            saved = ServerStore().load().find(args.target)
+        if saved:
+            changes = {}
+            if args.port is not None:
+                changes["port"] = args.port
+            if args.identity:
+                changes["identity_file"] = args.identity
+            profile = replace(saved, **changes)
+        else:
+            user, host = parse_target(args.target)
+            profile = ServerProfile(args.target[:80], host, user,
+                                    22 if args.port is None else args.port, args.identity)
+        sample = client.probe(profile, max(1.0, min(args.interval, 60.0)))
+    except (OSError, ValueError, RemoteError) as error:
+        print(f"Server status failed: {error}", file=sys.stderr)
+        return 1
+    finally:
+        client.close()
+    if args.json:
+        print(json.dumps({"server": profile.name, **sample_to_dict(sample)}, indent=2))
+    else:
+        print(f"Server: {profile.name}\n{format_report(sample)}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -127,6 +175,8 @@ def main(argv: list[str] | None = None) -> int:
                                                        include_identifiers=args.include_identifiers))
             print(f"Saved local-only monitor report: {args.report}")
         return 0
+    if args.command == "server-status":
+        return _server_status(args)
     if args.command == "wake":
         wake(args.mac, args.broadcast)
         print("Wake-on-LAN packet sent")

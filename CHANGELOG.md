@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New Servers page for Windows and Debian: saved SSH server profiles with groups, host-key verification with SHA-256 fingerprints, live monitoring and an overview of all servers, docker/podman container control, command snippets run on several servers, an SFTP file browser, terminal launch and Wake-on-LAN. Uses the system OpenSSH client with key or agent login only; no passwords are stored.
+- New read-only `server-status` command for a saved server or `user@host`, as text or JSON.
+
 ## 3.0.9 - 2026-12-24
 
 - Packet viewer redesigned in the Wireshark 5.0 style: menu bar, toolbar, filter bar, colour-coded list, details tree, hex pane with byte highlighting and I/O graph. Adds 16 built-in themes (including colour-blind and high-contrast sets), Dark/Light/System appearance, contrast levels, personal `.jsonc` themes with a theme designer, and zoom.

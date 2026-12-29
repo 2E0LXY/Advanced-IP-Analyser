@@ -21,6 +21,7 @@ an independent GPL implementation and is not affiliated with Famatech.
 | Monitoring over time | Network Security Monitor timelines, all observed ports and directions, conversations, devices, DNS, TCP health estimates, baselines, colour-coded findings, alert rules, reports, bookmarks, retention, and local history |
 | Infrastructure operations | Scan-baseline change detection, neighbour conflict review, SNMPv2c/SNMPv3, LLDP/CDP evidence, DNS/mDNS/SSDP discovery, top talkers, TCP quality, iPerf3, CISA KEV review and bounded schedule/report/webhook policy |
 | Live operating-system connections | Inbound, outbound and listening endpoint table with owning process/PID, filtering, export, approximate public destination and an interactive OpenStreetMap with clustered markers, pan, zoom, fit controls and in-app help |
+| Remote server administration | Servers page: SSH key/agent monitoring, docker/podman control, command snippets, SFTP browser, terminal and Wake-on-LAN through the system OpenSSH client; no passwords, tunnels or proxy settings |
 | Passive wireless discovery | Compatible monitor-mode adapters can observe access points, security advertisements, clients, probe requests, signal, and EAPOL presence; disruptive and password-attack functions are deliberately excluded |
 
 ## Lansweeper free IP scanner comparison

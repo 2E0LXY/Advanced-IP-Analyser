@@ -23,7 +23,6 @@ from .remote_servers import (
     NOT_AVAILABLE,
     OS_NAMES,
     SNIPPET_PARALLELISM,
-    RemoteError,
     Sample,
     ServerProfile,
     ServerStore,
@@ -1006,6 +1005,3 @@ class SftpWindow(tk.Toplevel):
             return
         self._change(lambda directory: self.view.client.sftp_delete(
             self.profile, directory, entry.name, entry.kind == "dir"))
-
-
-__all__ = ["RemoteServersView", "SftpWindow", "RemoteError"]

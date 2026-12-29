@@ -9,7 +9,7 @@ class HelpContentTests(unittest.TestCase):
             "dashboard", "network_scan", "smart_home", "system", "disk_usage",
             "dns_benchmark", "connections", "intelligence", "operations", "security_posture",
             "diagnostics", "favorites", "wifi_analyzer", "packet_analysis",
-            "web_security", "local_ai",
+            "web_security", "local_ai", "servers",
         }
         self.assertEqual(set(TAB_HELP), expected_tabs)
         self.assertTrue(all(help_key in HELP_BY_KEY for help_key in TAB_HELP.values()))
